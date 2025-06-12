@@ -1,5 +1,7 @@
 # Tractoscope
 
+![Project Logo](logo.png)
+
 This is a browser-based visualization tool for [qsiprep](https://qsiprep.readthedocs.io/en/latest/)/pyAFQ-produced datasets that relies on the niivue library.
 
 ## Dataset.json configuration
