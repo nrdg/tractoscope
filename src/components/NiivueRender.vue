@@ -10,6 +10,13 @@
             <div class="zoom">
                     Zoom: <input type="range" min="0.01" max="0.5" step="0.01" v-model="zoom" @input="changeZoom"/>
             </div>
+            <label v-if="dataStore.getBundleType in decimation">
+                Streamlines:
+                <select id="decimation" v-model="decimation[dataStore.getBundleType]">
+                    <option :value="1">All</option>
+                    <option v-for="n in [2, 4, 8, 16]" :value="n" :key="n">1 in {{ n }}</option>
+                </select>
+            </label>
             <div v-if="isLoadingTrx">
                 Loading Trx...
             </div>
@@ -22,27 +29,30 @@
 
 <script setup>
 import ToolTip from './ToolTip.vue';
-import {Niivue} from '@niivue/niivue'
-import {onMounted,watch,ref} from 'vue';
+import {NiiVue, SLICE_TYPE} from '@niivue/niivue'
+import {onMounted,watch,ref,reactive} from 'vue';
 
 import { useDataStore } from '../utilites/dataStore.js'
 
 const dataStore = useDataStore()
 
 var nv = null
-var isLoadingVolume = false
-var volumeToLoad = null
-var bundleToLoad = null
 var zoom = 0.1
 const tip = "C = Cycle Clip Plane | V = Cycle Slice Type | H,L,J,K = rotation | Scroll = move clip plane | Right Click = rotate clip plain | Left Click = rotate camera"
 
 function init(){
     nv = null;
-    nv = new Niivue(({show3Dcrosshair: true, backColor: [1, 1, 1, 1]}));
+    nv = new NiiVue({
+        backend: 'webgpu', // falls back to WebGL2
+        is3DCrosshairVisible: true,
+        backgroundColor: [1, 1, 1, 1],
+        clipPlaneColor: [0.5, 0.5, 0.5, 0.5],
+        sliceType: SLICE_TYPE.MULTIPLANAR,
+        isKeyboardShortcutEnabled: true,
+        isViewModeHotKeyEnabled: true,
+    });
     nv.attachTo("gl");
-    nv.setSliceType(nv.sliceTypeMultiplanar);
     nv.setClipPlane([-0.1, 270, 0])
-    nv.setClipPlaneColor([0.5, 0.5, 0.5, 0.5])
 }
 
 function downloadTrx(){
@@ -59,176 +69,127 @@ onMounted(() => {
     init();
 });
 
-async function loadVolume(volumeLink){
-    isLoadingVolume = true;
-    await nv.loadVolumes([{ url: volumeLink, colorMap: "gray"}])
-    await nv.updateGLVolume();
-    if(bundleToLoad){
-        let temp = bundleToLoad
-        bundleToLoad = null
-        loadVolume(temp)
-    }
-    isLoadingVolume = false;
-    if(dataStore.getBundleType == "trk"){
-            if(newBundlesToLoad && oldBundlesToLoad){
-                updateTrkBundles(newBundlesToLoad,oldBundlesToLoad);
-                newBundlesToLoad = null;
-                oldBundlesToLoad = null;
-            }
-    }
-    return
-}
-
 function changeZoom(){
-      nv.scene.volScaleMultiplier = zoom*10;
-      nv.drawScene()
+      nv.scaleMultiplier = zoom*10;
 }
 const isLoadingTrx = ref(false);
 
+// NiiVue 1.x draws streamlines as cylinders: use the fewest sides, and by default every
+// 4th streamline of whole-brain TRX files (~15M points), to limit GPU memory.
+const FIBER_SIDES = 3
+const decimation = reactive({trx: 4, trk: 1})
+// Default lighting makes bundles much darker than their configured colors
+const BRIGHT = {ambient: 0.7, specular: 0}
+
+// Also called after each load, as the selection may change while a file loads
+function applyTrkDecimation(){
+    if(dataStore.getBundleType != "trk") return
+    nv.meshes.forEach((mesh, i) => {
+        if(mesh.tractOptions.decimation !== decimation.trk){
+            nv.setTractOptions(i, {decimation: decimation.trk})
+        }
+    })
+}
+watch(() => decimation.trk, applyTrkDecimation)
+watch(() => decimation.trx, updateTrxBundles)
+
+var trxRequest = null // identifies the TRX file loaded or loading
+
 async function loadTrxFile(url){
+    const request = trxRequest = {url}
     console.log("loading trx")
     isLoadingTrx.value = true;
-    if(!nv.initialized) {
-        await nv.init();
+    dataStore.selectedBundles = dataStore.getBundleNames
+    try {
+        await nv.loadMeshes([{url, ...BRIGHT, tractOptions: {
+            fiberSides: FIBER_SIDES, decimation: decimation.trx, groupColors: selectedGroupColors()
+        }}])
+    } catch(err) {
+        if(request === trxRequest){
+            trxRequest = null // let the next scan change retry
+            isLoadingTrx.value = false;
+        }
+        throw err
     }
-    if(nv.gl){
-        let meshList = [{url, rgba255: [255, 142, 0, 155]}]
-        await nv.loadMeshes(meshList)
-        isLoadingTrx.value = false;
-        console.log("loaded trx")
-        return
-    }
-    return
+    if(request !== trxRequest) return
+    isLoadingTrx.value = false;
+    updateTrxBundles()
+    console.log("loaded trx")
+}
+
+function selectedGroupColors(){
+    return Object.fromEntries(dataStore.getTrxBundles
+        .filter(({name}) => dataStore.getSelectedBundleNames.includes(name))
+        .map(({group, rgba255}) => [group, rgba255]))
 }
 
 function updateTrxBundles(){
-    if(trxLoaded == false){
-        return
+    const mesh = nv.meshes[0]
+    if(!trxRequest || mesh?.url !== trxRequest.url) return
+    const groupColors = selectedGroupColors()
+    // NiiVue shows every streamline when groupColors is empty
+    const visible = Object.keys(groupColors).length > 0
+    // Rebuilding a whole-brain mesh is slow, so skip it when hidden or unchanged
+    const isStale = mesh.tractOptions.decimation !== decimation.trx
+        || JSON.stringify(groupColors) !== JSON.stringify(mesh.tractOptions.groupColors)
+    if(visible && isStale){
+        nv.setTractOptions(0, {groupColors, decimation: decimation.trx})
     }
-    let cmap = {
-            R: [],
-            G: [],
-            B: [],
-            I: []
-    };
-    let bundles = dataStore.getTrxBundles;
-    for(let i=0;i<bundles.length;i++){
-        if(dataStore.getSelectedBundleNames.includes(bundles[i].name)){
-            cmap.R.push(bundles[i].rgba255[0])
-            cmap.G.push(bundles[i].rgba255[1])
-            cmap.B.push(bundles[i].rgba255[2])
-            cmap.I.push(bundles[i].index)
-        }
-    }
-    nv.setMeshProperty(nv.meshes[0].id, "fiberGroupColormap", cmap);
-
+    if(visible !== mesh.visible) nv.setMesh(0, {visible})
 }
 
+var isSyncingTrks = false
 
-async function updateTrkBundles(newBundles,oldBundles){
-    if(newBundles != null && oldBundles != null){
-        const removedBundles = oldBundles.filter(item => !newBundles.includes(item))
-        const addedBundles = newBundles.filter(item => !oldBundles.includes(item))
-
-        if(removedBundles.length > 0){
-            deleteTrkBundles(removedBundles.map(bundle => bundle.url));
-        }
-
-        if(addedBundles.length > 0){
-            for(let i=0;i<addedBundles.length;i++){
-                let bundle = addedBundles[i]
-                await loadTrkBundle(bundle.url,bundle.rgba255)
-            }
-        }
-        for(let i=0; i<nv.meshes.length;i++){
-                    await nv.setMeshProperty(nv.meshes[i].id, "fiberColor","Fixed")
+// Load and remove meshes until the scene matches the selected bundles
+async function syncTrkBundles(){
+    const removeUnselected = () => {
+        const urls = dataStore.getTrks?.map(({url}) => url)
+        if(!urls) return
+        for(let i = nv.meshes.length - 1; i >= 0; i--){
+            if(!urls.includes(nv.meshes[i].url)) nv.removeMesh(i)
         }
     }
+    removeUnselected()
+    if(isSyncingTrks) return // the running loop picks up the change
+    isSyncingTrks = true
+    const failed = new Set()
+    let next
+    while((next = dataStore.getTrks?.find(({url}) => !failed.has(url) && !nv.meshes.some(mesh => mesh.url === url)))){
+        const {url, rgba255} = next
+        try {
+            await nv.addMesh({url, ...BRIGHT, tractOptions: {
+                colorBy: 'fixed', fixedColor: rgba255, fiberSides: FIBER_SIDES, decimation: decimation.trk
+            }})
+        } catch(err) {
+            console.error(err)
+            failed.add(url)
+        }
+        removeUnselected()
+        applyTrkDecimation()
+    }
+    isSyncingTrks = false
 }
 
-function deleteTrkBundles(urls){
-    for(let i = 0; i < urls.length; i++){
-        nv.removeMeshByUrl(urls[i])
-    }
-}
+watch(() => dataStore.getSelectedBundleNames, updateTrxBundles)
 
-async function loadTrkBundle(url,rgba255){
-  if (!nv.initialized) {
-    await nv.init();
-  }
+watch(() => dataStore.getTrks, syncTrkBundles)
 
-  if (nv.gl) {
-    let meshOptions = {url, rgba255, gl: nv.gl}
-    await nv.addMeshFromUrl(meshOptions);
-    return
-  } else {
-    console.error('WebGL context is not initialized');
-  }
-}
-
-async function removeAllBundles(){
-    for(let i=0; i<nv.meshes.length;i++){
-        await nv.removeMesh(nv.meshes[i].id)
-    }
-}
-var trxLoaded = false;
-var trxLoading = false;
-watch(() => dataStore.getSelectedBundleNames, async (newValue, oldValue) => {
-    if(newValue != oldValue){
-        if(dataStore.getBundleType == "trx"){
-            if(trxLoaded == true){
-                updateTrxBundles();
-            }
-        }
-    }
-});
-
-var newBundlesToLoad = null;
-var oldBundlesToLoad = null;
-
-watch(() => dataStore.getTrks, (newBundles,oldBundles) => {
-    if(newBundles && dataStore.getBundleType == "trk"){
-        if(trxLoaded == true){
-            removeAllBundles();
-            trxLoaded = false;
-        }
-        if(!isLoadingVolume){
-            updateTrkBundles(newBundles,oldBundles)
-        }else{
-            newBundlesToLoad = newBundles;
-            oldBundlesToLoad = oldBundles;
-        }
-    }
-});
-
-watch(() => dataStore.getScanLink, async (newVal) => {
-    if(newVal){
-        if(!isLoadingVolume){
-            await loadVolume(newVal)
-            if(dataStore.getBundleType == "trx" && dataStore.getTrxUrl && !trxLoaded && !trxLoading){
-                trxLoading = true;
-                await loadTrxFile(dataStore.getTrxUrl)
-                updateTrxBundles();
-                let cmap = {
-                    R: [],
-                    G: [],
-                    B: [],
-                    I: []
-                }
-                nv.setMeshProperty(nv.meshes[0].id, "fiberGroupColormap", cmap)
-                trxLoading = false;
-                trxLoaded = true;
-                dataStore.selectedBundles = dataStore.getBundleNames
-            }
-        }else{
-            volumeToLoad = newVal;
-        }
+watch(() => dataStore.getScanLink, async (link) => {
+    if(!link) return
+    await nv.loadVolumes([{ url: link, colormap: "gray"}])
+    if(link !== dataStore.getScanLink) return
+    if(dataStore.getBundleType == "trx"){
+        const url = dataStore.getTrxUrl
+        if(url && url !== trxRequest?.url) await loadTrxFile(url)
     }
 })
 
-watch(() => dataStore.getSubject, async () => {
-    await removeAllBundles()
-    trxLoaded = false;
+watch([() => dataStore.getSubject, () => dataStore.getSession], () => {
+    trxRequest = null
+    isLoadingTrx.value = false
+    // Unlike removeAllMeshes and removeAllVolumes, these also cancel pending loads
+    nv.loadMeshes([])
+    nv.loadVolumes([])
 })
 
 </script>
@@ -242,7 +203,10 @@ watch(() => dataStore.getSubject, async () => {
     height: 93vh;
 }
 #gl{
-    align-self: left;
+    display: block;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
     border: black 1px solid;
 }
 .bottom-bar{

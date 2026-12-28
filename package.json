@@ -7,7 +7,7 @@
     "build": "vue-cli-service build"
   },
   "dependencies": {
-    "@niivue/niivue": "^0.39.0",
+    "@niivue/niivue": "1.0.0-rc.368",
     "pinia": "^2.1.7",
     "vue": "^3.2.13"
   },

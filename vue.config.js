@@ -7,5 +7,7 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 module.exports = {
-  publicPath: publicPath
+  publicPath: publicPath,
+  // webpack 5.89 inner-graph analysis drops a function NiiVue needs: the built page is blank
+  configureWebpack: { optimization: { innerGraph: false } }
 }
