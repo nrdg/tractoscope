@@ -15,7 +15,7 @@
     "bundles": [
       {
       "name": "Anterior Frontal",
-      "index": 16,
+      "group": "AntFrontal",
       "rgba255": [
         17,
         119,
@@ -25,7 +25,7 @@
     },
     {
       "name": "Arcuate Fasciculus-Left",
-      "index": 13,
+      "group": "ARC_L",
       "rgba255": [
         23,
         190,
@@ -35,7 +35,7 @@
     },
     {
       "name": "Arcuate Fasciculus-Right",
-      "index": 12,
+      "group": "ARC_R",
       "rgba255": [
         158,
         218,
@@ -45,7 +45,7 @@
     },
     {
       "name": "Anterior Thalamic Radiation-Left",
-      "index": 1,
+      "group": "ATR_L",
       "rgba255": [
         31,
         119,
@@ -55,7 +55,7 @@
     },
     {
       "name": "Anterior Thalamic Radiation-Right",
-      "index": 0,
+      "group": "ATR_R",
       "rgba255": [
         174,
         199,
@@ -65,7 +65,7 @@
     },
     {
       "name": "Cingulate Cingulum-Left",
-      "index": 3,
+      "group": "CGC_L",
       "rgba255": [
         44,
         160,
@@ -75,7 +75,7 @@
     },
     {
       "name": "Cingulate Cingulum-Right",
-      "index": 2,
+      "group": "CGC_R",
       "rgba255": [
         152,
         223,
@@ -85,7 +85,7 @@
     },
     {
       "name": "Corticospinal Tract-Left",
-      "index": 5,
+      "group": "CST_L",
       "rgba255": [
         255,
         127,
@@ -95,7 +95,7 @@
     },
     {
       "name": "Corticospinal Tract-Right",
-      "index": 4,
+      "group": "CST_R",
       "rgba255": [
         255,
         187,
@@ -105,7 +105,7 @@
     },
     {
       "name": "Inferior Fronto-Occipital Fasciculus-Left",
-      "index": 7,
+      "group": "IFO_L",
       "rgba255": [
         140,
         86,
@@ -115,7 +115,7 @@
     },
     {
       "name": "Inferior Fronto-Occipital Fasciculus-Right",
-      "index": 6,
+      "group": "IFO_R",
       "rgba255": [
         196,
         156,
@@ -125,7 +125,7 @@
     },
     {
       "name": "Inferior Longitudinal Fasciculus-Left",
-      "index": 9,
+      "group": "ILF_L",
       "rgba255": [
         227,
         119,
@@ -135,7 +135,7 @@
     },
     {
       "name": "Inferior Longitudinal Fasciculus-Right",
-      "index": 8,
+      "group": "ILF_R",
       "rgba255": [
         247,
         182,
@@ -145,7 +145,7 @@
     },
     {
       "name": "Motor",
-      "index": 17,
+      "group": "Motor",
       "rgba255": [
         135,
         204,
@@ -155,7 +155,7 @@
     },
     {
       "name": "Occipital",
-      "index": 18,
+      "group": "Occipital",
       "rgba255": [
         170,
         68,
@@ -165,7 +165,7 @@
     },
     {
       "name": "Orbital",
-      "index": 19,
+      "group": "Orbital",
       "rgba255": [
         51,
         33,
@@ -175,7 +175,7 @@
     },
     {
       "name": "Posterior Parietal",
-      "index": 20,
+      "group": "PostParietal",
       "rgba255": [
         204,
         102,
@@ -185,7 +185,7 @@
     },
     {
       "name": "Superior Longitudinal Fasciculus-Left",
-      "index": 11,
+      "group": "SLF_L",
       "rgba255": [
         127,
         127,
@@ -195,7 +195,7 @@
     },
     {
       "name": "Superior Longitudinal Fasciculus-Right",
-      "index": 10,
+      "group": "SLF_R",
       "rgba255": [
         199,
         199,
@@ -205,7 +205,7 @@
     },
     {
       "name": "Superior Frontal",
-      "index": 21,
+      "group": "SupFrontal",
       "rgba255": [
         68,
         170,
@@ -215,7 +215,7 @@
     },
     {
       "name": "Superior Parietal",
-      "index": 22,
+      "group": "SupParietal",
       "rgba255": [
         221,
         204,
@@ -225,7 +225,7 @@
     },
     {
       "name": "Temporal",
-      "index": 23,
+      "group": "Temporal",
       "rgba255": [
         135,
         33,
@@ -235,7 +235,7 @@
     },
     {
       "name": "Uncinate Fasciculus-Left",
-      "index": 15,
+      "group": "UNC_L",
       "rgba255": [
         188,
         189,
@@ -245,7 +245,7 @@
     },
     {
       "name": "Uncinate Fasciculus-Right",
-      "index": 14,
+      "group": "UNC_R",
       "rgba255": [
         219,
         219,
